@@ -1,0 +1,118 @@
+#!/bin/zsh
+# minimode — turn a MacBook into an always-on home server, and back into a laptop.
+#
+#   minimode on        stay awake on the charger, even with the lid closed
+#   minimode off       restore your previous sleep settings (safe to put in a bag)
+#   minimode toggle    flip between the two
+#   minimode status    show the current state
+#   minimode setup     allow `pmset` without a password (adds /etc/sudoers.d/minimode)
+#   minimode unsetup   remove that rule again
+#
+# What "on" changes (all reversible):
+#   pmset -a disablesleep 1                         never sleep, even with the lid closed
+#   pmset -c sleep 0 disksleep 0 displaysleep 2     on the charger: system + disk stay up,
+#            womp 1 powernap 0                      screen still turns off; wake on network
+# Before switching on, your current charger (AC) values are saved and "off" puts them back.
+# Battery settings are never touched.
+#
+# Hooks: executables in ~/.config/minimode/on.d/ and off.d/ run after switching
+# (e.g. start/stop a server, a tunnel, or a Claude Remote Control bridge).
+
+set -e
+setopt null_glob
+
+VERSION=0.1.0
+STATE_DIR="$HOME/Library/Application Support/MiniMode"
+SAVED="$STATE_DIR/saved-ac-settings"
+HOOKS="$HOME/.config/minimode"
+KEYS=(sleep disksleep displaysleep womp powernap)
+ON_VALUES=(sleep 0 disksleep 0 displaysleep 2 womp 1 powernap 0)
+DEFAULTS=(sleep 1 disksleep 10 displaysleep 10 womp 1 powernap 1)   # fallback if nothing was saved
+
+pm() {  # run pmset as root without prompting when possible
+  if sudo -n /usr/bin/pmset "$@" 2>/dev/null; then return 0; fi
+  if [[ -t 0 ]]; then sudo /usr/bin/pmset "$@"; return; fi
+  echo "minimode: needs permission to run pmset. Run 'minimode setup' once in Terminal." >&2
+  return 1
+}
+
+is_on() { pmset -g | grep -qE 'SleepDisabled[[:space:]]+1'; }
+on_battery() { pmset -g batt | head -1 | grep -q "Battery Power"; }
+
+current_ac() {  # prints "sleep 1 disksleep 10 ..." for the AC (charger) profile
+  local out k v
+  out=$(pmset -g custom | awk '/^AC Power/{f=1;next} /^[A-Za-z].*Power/{f=0} f')
+  for k in $KEYS; do
+    v=$(print -r -- "$out" | awk -v k="$k" '$1==k{print $2; exit}')
+    [[ -n "$v" ]] && print -n -- "$k $v "
+  done
+  print
+}
+
+run_hooks() {
+  local h
+  for h in "$HOOKS/$1.d"/*(N); do
+    [[ -x "$h" ]] && { "$h" || echo "minimode: hook $h failed" >&2; }
+  done
+}
+
+cmd_on() {
+  if is_on; then echo "MiniMode is already ON."; return; fi
+  mkdir -p "$STATE_DIR"
+  current_ac > "$SAVED"
+  pm -a disablesleep 1
+  pm -c $ON_VALUES
+  echo "✅ MiniMode ON — stays awake on the charger, even with the lid closed."
+  on_battery && echo "⚠️  You're on battery. Plug in, and don't put it in a bag while it's on."
+  run_hooks on
+}
+
+cmd_off() {
+  local restore
+  if [[ -s "$SAVED" ]]; then restore=(${=$(<"$SAVED")}); else restore=($DEFAULTS); fi
+  pm -a disablesleep 0
+  pm -c $restore
+  rm -f "$SAVED"
+  echo "✅ MiniMode OFF — your normal sleep settings are back. Safe to close the lid and go."
+  run_hooks off
+}
+
+cmd_status() {
+  if is_on; then echo "MiniMode: ON  (won't sleep, even with the lid closed)"
+  else echo "MiniMode: OFF (normal laptop sleep)"; fi
+  echo "Battery: $(pmset -g batt | grep -oE '[0-9]+%' | head -1)"
+  on_battery && echo "Power:   battery" || echo "Power:   charger"
+  [[ -s "$SAVED" ]] && echo "Saved:   $(<"$SAVED")(restored on 'off')"
+  return 0
+}
+
+cmd_setup() {
+  local rule tmp
+  rule="$(id -un) ALL=(root) NOPASSWD: /usr/bin/pmset"
+  tmp=$(mktemp)
+  print -r -- "$rule" > "$tmp"
+  echo "This lets your account run /usr/bin/pmset (power settings) without a password."
+  echo "Rule: $rule"
+  sudo visudo -cf "$tmp" >/dev/null
+  sudo install -m 0440 -o root -g wheel "$tmp" /etc/sudoers.d/minimode
+  rm -f "$tmp"
+  echo "✅ Done. MiniMode can now switch without asking for your password."
+}
+
+cmd_unsetup() {
+  sudo rm -f /etc/sudoers.d/minimode
+  echo "✅ Removed /etc/sudoers.d/minimode."
+}
+
+case "${1:-status}" in
+  on)       cmd_on ;;
+  off)      cmd_off ;;
+  toggle)   if is_on; then cmd_off; else cmd_on; fi ;;
+  status)   cmd_status ;;
+  setup)    cmd_setup ;;
+  unsetup)  cmd_unsetup ;;
+  is-on)    is_on ;;   # exit code only; used by the menu bar app
+  version|--version|-v) echo "minimode $VERSION" ;;
+  help|-h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "usage: minimode on|off|toggle|status|setup|unsetup" >&2; exit 1 ;;
+esac

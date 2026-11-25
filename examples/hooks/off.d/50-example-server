@@ -1,0 +1,5 @@
+#!/bin/zsh
+# Example MiniMode hook: runs after `minimode off`.
+# Copy to ~/.config/minimode/off.d/ and make it executable (chmod +x).
+#   launchctl bootout gui/$(id -u)/com.example.myserver
+osascript -e 'display notification "Back to laptop mode" with title "MiniMode"'

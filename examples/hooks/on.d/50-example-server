@@ -1,0 +1,6 @@
+#!/bin/zsh
+# Example MiniMode hook: runs after `minimode on`.
+# Copy to ~/.config/minimode/on.d/ and make it executable (chmod +x).
+# Start whatever should run while your Mac is a server, e.g. a launchd agent:
+#   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.myserver.plist
+osascript -e 'display notification "Home server is up" with title "MiniMode"'
