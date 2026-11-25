@@ -33,7 +33,7 @@
 **从源码安装**（需要 Xcode 命令行工具）：
 
 ```bash
-git clone https://github.com/<you>/minimode.git && cd minimode && ./scripts/install.sh
+git clone https://github.com/Briistlecone/minimode.git && cd minimode && ./scripts/install.sh
 ```
 
 第一次打开时会请你输入一次密码，用来添加权限规则（见[安全说明](#安全说明)）。之后切换不再需要密码。

@@ -230,7 +230,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func about() {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: "Turn your MacBook into an always-on home server.\nhttps://github.com/minimode-app/minimode")
+            .credits: NSAttributedString(string: "Turn your MacBook into an always-on home server.\nhttps://github.com/Briistlecone/minimode")
         ])
     }
 

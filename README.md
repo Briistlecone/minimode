@@ -33,7 +33,7 @@ The app isn't notarized yet, so the first time, **right-click → Open** (or Sys
 **From source** (needs Xcode Command Line Tools):
 
 ```bash
-git clone https://github.com/<you>/minimode.git && cd minimode && ./scripts/install.sh
+git clone https://github.com/Briistlecone/minimode.git && cd minimode && ./scripts/install.sh
 ```
 
 On first launch MiniMode asks once for your password to add a permission rule (see [Security](#security)). After that, switching never asks again.
